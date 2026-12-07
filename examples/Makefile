@@ -7,26 +7,19 @@ vpath %.aps $(AST_DIRS)
 
 default: test
 
-sched scala:
-	@set -e; for dir in $(AST_DIRS); do \
-	  $(MAKE) -C $$dir $@; \
-	done
-
-test:
+sched scala test:
 	+@status=0; for dir in $(AST_DIRS); do \
-	  $(MAKE) -C $$dir test || status=1; \
+	  $(MAKE) -C $$dir $@ || status=1; \
 	done; \
 	exit $$status
 
 %.sched: %.aps
 	${APSSCHED} -C ${DEBUG_FLAGS} -p ${BASE} $*
 
-%.scala: %.aps force-scala
+%.scala: %.aps
 	$(MAKE) -C $(dir $<) $(notdir $@)
 
 %.debug: %.aps
 	gdb --args "${APSSCHED}" "${DEBUG_FLAGS}" "-p" "${BASE}" "$*"
 
-force-scala:
-
-.PHONY: default sched scala test %.sched force-scala
+.PHONY: default sched scala test %.sched

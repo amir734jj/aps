@@ -1,16 +1,17 @@
 Example builds
 ==============
 
-From the repository root
+From this directory
 ```bash
-make -C examples/grammar                          # Run grammar tests
-make -C examples/farrow-lv sched                  # Schedule APS modules
-make -C examples/bigger bigger-binding.sched      # or using .sched alias
-make -C examples/farrow-lv scala EVALUATOR=STATIC # or manually specify evaluator
-make -C examples scala                            # Build all Scala drivers
-make -C examples test                             # Run configured tests
-make -C examples/bigger bigger-binding.class      # Build one run's driver
-make -C examples/bigger bigger-binding.run ARGS=programs/bigger.program
+make -C grammar                          # Run grammar tests
+make -C farrow-lv sched                  # Schedule APS modules
+make -C bigger bigger-binding.sched      # or using .sched alias
+make -C farrow-lv scala EVALUATOR=STATIC # or manually specify evaluator
+make scala                               # Build all Scala drivers
+make test                                # Run configured tests
+make -C bigger bigger-binding.class      # Build one run's driver
+make -C grammar follow                   # Build a named run
+make -C bigger bigger-binding.run ARGS=programs/bigger.program
 ```
 
 Each folder contains one AST and its build configuration.
@@ -26,6 +27,8 @@ AST = tiny.aps
 ```Makefile
 include ast.mk
 
+BACKENDS = scala
+
 LEXER / PARSER            .lex and .y input files, if the example has a parser
 SCHED_MODULES             Modules to schedule (default: all .aps except AST)
 TEST_RUNS                 Runs to test (default: all runs in RUNS)
@@ -38,11 +41,15 @@ include ../common.mk
 
 ```Makefile
 RUNS                      Run names, local to this example
-DRIVER.<run>              One driver name for this run
-EVALUATORS.<run>          Space-separated evaluators: DYNAMIC STATIC FARROW SCC
-SOURCES.<driver>          Source files, starting with the run's primary <module>.aps
-MAIN.<driver>             Scala main object (default: the driver name)
 SHARED_SOURCES            Additional APS or Scala inputs shared by the example's modules (e.g. tiny-parser.handcode.scala)
 MODULE_CONFIG             Rebuild dependencies (default: source folder's Makefile, scala/scala.mk, and ast.mk)
 PARSER_BASENAME           Prefix for generated scanner, parser, and token classes
 ```
+
+Each run has target-specific settings:
+
+- `APS`: APS source files to generate.
+- `SCALA`: hand-written Scala source files, including the driver.
+- `MAIN`: Scala main object to execute.
+- `EVALUATORS`: space-separated implementations to compare: `DYNAMIC`,
+  `STATIC`, `FARROW`, or `SCC`.

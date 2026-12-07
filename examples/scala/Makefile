@@ -2,7 +2,7 @@
 APSTOP = ../..
 AST ?= $(error Invoke the Scala build through the example Makefile)
 SCALAC = scalac -J-Xmx4g
-SCALA = scala
+SCALA_RUNNER = scala
 JVMFLAGS = -J-Xss64m -J-Xmx16g
 APSLIB = ${APSTOP}/lib/aps-library.jar
 SCALABISON = ${HOME}/git/scala-bison/scala-bison-2.13.jar
@@ -33,52 +33,55 @@ vpath %.scala scala
 
 include scala/scala.mk
 
-DRIVERS = $(sort $(foreach run,${RUNS},$(DRIVER.$(run))))
-driver-module = $(basename $(firstword $(SOURCES.$1)))
-driver-sources = $(SOURCES.$1)
-driver-main = $(or $(MAIN.$1),$1)
-run-driver = $(DRIVER.$1)
-run-module = $(call driver-module,$(call run-driver,$1))
-run-main = $(call driver-main,$(call run-driver,$1))
-
-define validate-driver
-$(if $(filter %.aps,$(firstword $(SOURCES.$1))),,$(error SOURCES.$1 must start with an .aps input))
-$(if $(filter-out %.aps %.scala,$(SOURCES.$1)),$(error SOURCES.$1 must contain only APS or Scala inputs))
-$(if $(word 2,$(MAIN.$1)),$(error MAIN.$1 allows only one main object))
-endef
-
 define validate-run
-$(if $(filter 1,$(words $(DRIVER.$1))),,$(error DRIVER.$1 must specify one driver))
-$(if $(EVALUATORS.$1),,$(error EVALUATORS.$1 must specify evaluators))
-$(if $(filter-out DYNAMIC STATIC FARROW SCC,$(EVALUATORS.$1)),$(error Unknown evaluator in EVALUATORS.$1: $(EVALUATORS.$1)))
+$(if $(strip ${APS}),,$(error $@: APS must specify an .aps input))
+$(if $(filter-out %.aps,${APS}),$(error $@: APS must contain only .aps inputs))
+$(if $(strip ${SCALA}),,$(error $@: SCALA must specify a .scala input))
+$(if $(filter-out %.scala,${SCALA}),$(error $@: SCALA must contain only .scala inputs))
+$(if $(filter 1,$(words ${MAIN})),,$(error $@: MAIN must specify one main object))
+$(if $(strip ${EVALUATORS}),,$(error $@: EVALUATORS must specify evaluators))
+$(if $(filter-out DYNAMIC STATIC FARROW SCC,${EVALUATORS}),$(error $@: unknown EVALUATORS: ${EVALUATORS}))
 endef
 
-$(foreach run,${RUNS},$(call validate-run,$(run)))
-$(foreach driver,${DRIVERS},$(call validate-driver,$(driver)))
 TEST_RUNS ?= ${RUNS}
+ifneq ($(filter-out ${RUNS},${TEST_RUNS}),)
+$(error Unknown TEST_RUNS: $(filter-out ${RUNS},${TEST_RUNS}))
+endif
 TEST_PROGRAMS ?= programs/*
 TEST_INPUTS = $(foreach pattern,$(TEST_PROGRAMS),$(or $(wildcard $(pattern)),$(error No program files found for: $(pattern))))
 include ../scala/rules.mk
 
-.PHONY: all clean run test
+.PHONY: all clean run test ${RUNS}
 .DELETE_ON_ERROR:
 .SECONDARY:
 
-all: ${RUN_CLASSES}
+all: ${RUNS}
 
-test:
-	+@status=0; \
-	$(foreach run,$(TEST_RUNS), \
-	  for program in $(foreach input,$(TEST_INPUTS),'$(input)'); do \
-	    bash ../scala/compare-evaluators.sh $(run) "$$program" \
-	      '$(EVALUATORS.$(run))' || status=1; \
-	  done;) \
+# Alias targets depend on the bare run so its target-specific settings are active.
+${RUNS}:
+	$(validate-run)
+	+$(MAKE) -f ../scala/Makefile BUILD_NAME='$@' \
+	  INPUT_APS='${APS}' INPUT_SCALA='${SCALA}' MAIN_CLASS='${MAIN}' \
+	  INPUT_EVALUATORS='${EVALUATORS}' \
+	  $(or $(strip \
+	    $(if $(filter run $@.run,${MAKECMDGOALS}),execute) \
+	    $(if $(filter $@.test,${MAKECMDGOALS})$(and $(filter test,${MAKECMDGOALS}),$(filter $@,${TEST_RUNS})),compare)),build)
+
+.PHONY: compare
+compare:
+	@status=0; \
+	for program in $(foreach input,$(TEST_INPUTS),'$(input)'); do \
+	  bash ../scala/compare-evaluators.sh '${BUILD_NAME}' "$$program" \
+	    '${INPUT_EVALUATORS}' || status=1; \
+	done; \
 	exit $$status
+
+test: $(addsuffix .test,${TEST_RUNS})
 
 run: ${RUN_TARGETS}
 
 %.scala: %.aps
-	$(MAKE) -f ../scala/Makefile ${OUT}/$*/generate
+	+$(MAKE) -f ../scala/Makefile BUILD_NAME='$*' INPUT_APS='$*.aps' generate
 
 clean:
-	rm -rf $(foreach output,dynamic static farrow scc,$(addprefix ../scala/$(output)/,${MODULES}))
+	rm -rf $(foreach output,dynamic static farrow scc,$(addprefix ../scala/$(output)/,${BUILD_NAMES}))

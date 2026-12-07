@@ -2,10 +2,12 @@ PARSER_BASENAME = NestedUbd
 
 RUNS = baseline fiber
 
-SOURCES.NestedUbdDriver = nested-ubd.aps nested-ubd-driver.scala
-DRIVER.baseline = NestedUbdDriver
-EVALUATORS.baseline = DYNAMIC STATIC FARROW
+baseline: APS = nested-ubd.aps
+baseline: SCALA = nested-ubd-driver.scala
+baseline: MAIN = NestedUbdDriver
+baseline: EVALUATORS = DYNAMIC STATIC FARROW
 
-SOURCES.NestedUbdFiberDriver = nested-ubd-fiber.aps nested-ubd-fiber-driver.scala
-DRIVER.fiber = NestedUbdFiberDriver
-EVALUATORS.fiber = DYNAMIC STATIC
+fiber: APS = nested-ubd-fiber.aps
+fiber: SCALA = nested-ubd-fiber-driver.scala
+fiber: MAIN = NestedUbdFiberDriver
+fiber: EVALUATORS = DYNAMIC STATIC

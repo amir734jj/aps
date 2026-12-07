@@ -2,10 +2,12 @@ PARSER_BASENAME = FarrowUbd
 
 RUNS = farrow-ubd farrow-ubd-fiber
 
-SOURCES.FarrowUbdDriver = farrow-ubd.aps farrow-ubd-driver.scala
-DRIVER.farrow-ubd = FarrowUbdDriver
-EVALUATORS.farrow-ubd = DYNAMIC STATIC FARROW
+farrow-ubd: APS = farrow-ubd.aps
+farrow-ubd: SCALA = farrow-ubd-driver.scala
+farrow-ubd: MAIN = FarrowUbdDriver
+farrow-ubd: EVALUATORS = DYNAMIC STATIC FARROW
 
-SOURCES.FarrowUbdFiberDriver = farrow-ubd-fiber.aps farrow-ubd-fiber-driver.scala
-DRIVER.farrow-ubd-fiber = FarrowUbdFiberDriver
-EVALUATORS.farrow-ubd-fiber = DYNAMIC STATIC
+farrow-ubd-fiber: APS = farrow-ubd-fiber.aps
+farrow-ubd-fiber: SCALA = farrow-ubd-fiber-driver.scala
+farrow-ubd-fiber: MAIN = FarrowUbdFiberDriver
+farrow-ubd-fiber: EVALUATORS = DYNAMIC STATIC

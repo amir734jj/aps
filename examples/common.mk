@@ -1,27 +1,12 @@
 SCHED_MODULES ?= $(filter-out $(basename $(notdir $(AST))),$(basename $(notdir $(wildcard *.aps))))
-SCALA_MAKE = $(MAKE) -f ../scala/Makefile AST='$(AST)' LEXER='$(LEXER)' PARSER='$(PARSER)'
 
-export $(filter TEST_RUNS TEST_PROGRAMS,$(.VARIABLES))
-
-.PHONY: all sched scala test
+.PHONY: all sched scala test ${BACKENDS}
 
 %.sched: %.aps
 	$(MAKE) -C .. $@
 
-%.scala: %.aps
-	+$(SCALA_MAKE) $@
-
-%.class %.run:
-	+$(SCALA_MAKE) $@
-
-ifneq ($(wildcard scala/scala.mk),)
-test:
-	+$(SCALA_MAKE) test
-
-scala:
-	+$(SCALA_MAKE) all
-endif
-
-all: scala
+all: ${BACKENDS}
 
 sched: $(addsuffix .sched,$(SCHED_MODULES))
+
+include $(foreach backend,${BACKENDS},../${backend}/example.mk)

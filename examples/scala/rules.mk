@@ -1,69 +1,67 @@
 RUN_CLASSES = $(addsuffix .class,${RUNS})
 RUN_TARGETS = $(addsuffix .run,${RUNS})
-MODULES = $(sort $(basename $(filter %.aps,${AST} ${SHARED_SOURCES})) \
-	$(foreach driver,${DRIVERS},$(call driver-module,$(driver))))
-GENERATE_TARGETS = $(addprefix ${OUT}/,$(addsuffix /generate,${MODULES}))
+TEST_TARGETS = $(addsuffix .test,${RUNS})
+BUILD_NAMES = $(sort ${RUNS} $(basename $(filter %.aps,${AST} ${SHARED_SOURCES} $(wildcard *.aps))))
 
-RUN_NAME = $(basename $@)
-RUN_MODULE = $(call run-module,${RUN_NAME})
-MAIN_CLASS = $(call run-main,${RUN_NAME})
-
-# Output paths are <evaluator>/<module>/<file>.
-TARGET_MODULE = $(firstword $(subst /, ,$*))
 MODULE_CONFIG ?= Makefile ast.mk scala/scala.mk
-BUILD_CONFIG = ../scala/Makefile ../scala/rules.mk ../common.mk ${MODULE_CONFIG}
-MODULE_INPUT = $(if $(filter ${TARGET_MODULE},${MODULES}),${TARGET_MODULE}.aps,$(error No Scala inputs declared for module ${TARGET_MODULE}))
-MODULE_DRIVERS = $(foreach driver,${DRIVERS},$(if $(filter ${TARGET_MODULE},$(call driver-module,$(driver))),$(driver)))
-MODULE_SOURCES = $(sort ${AST} ${SHARED_SOURCES} ${MODULE_INPUT} \
-	$(foreach driver,${MODULE_DRIVERS},$(call driver-sources,$(driver))))
-MODULE_APS = $(filter %.aps,${MODULE_SOURCES})
-MODULE_HANDCODE = $(filter %.scala,${MODULE_SOURCES})
-MODULE_SCALA = $(addprefix ${OUT}/${TARGET_MODULE}/,$(MODULE_APS:.aps=.scala))
+BUILD_CONFIG = ../scala/Makefile ../scala/rules.mk ../scala/example.mk ../common.mk ${MODULE_CONFIG}
+
+.PHONY: ${RUN_CLASSES} ${RUN_TARGETS} ${TEST_TARGETS}
+
+${RUN_CLASSES}: %.class: %
+
+${RUN_TARGETS}: %.run: %
+
+${TEST_TARGETS}: %.test: %
+
+BUILD_DIR = ${OUT}/${BUILD_NAME}
+BUILD_SOURCES = $(sort ${AST} ${SHARED_SOURCES} ${INPUT_APS} ${INPUT_SCALA})
+BUILD_APS = $(filter %.aps,${BUILD_SOURCES})
+BUILD_HANDCODE = $(filter %.scala,${BUILD_SOURCES})
+BUILD_SCALA = $(addprefix ${BUILD_DIR}/,$(BUILD_APS:.aps=.scala))
 
 PARSER_FILES = $(addprefix ${PARSER_BASENAME},Scanner.scala Parser.scala Tokens.scala)
-PARSER_SCALA = $(if ${PARSER_BASENAME},$(addprefix ${OUT}/${TARGET_MODULE}/,${PARSER_FILES}))
+PARSER_SCALA = $(if ${PARSER_BASENAME},$(addprefix ${BUILD_DIR}/,${PARSER_FILES}))
 PARSER_BASE = $(addsuffix ParserBase.scala,${PARSER_BASENAME})
 
-.PHONY: ${RUN_CLASSES} ${RUN_TARGETS} ${GENERATE_TARGETS}
-# Resolve module-specific prerequisites after Make knows the target and matched path.
-.SECONDEXPANSION:
+.PHONY: build execute generate
 
-${RUN_CLASSES} ${RUN_TARGETS}: ${OUT}/$$(RUN_MODULE)/.compiled
+$(if $(filter build execute generate,${MAKECMDGOALS}),$(if $(strip ${BUILD_NAME}),,$(error BUILD_NAME must specify a run)))
 
-${RUN_CLASSES}:
-	@test -f "${OUT}/${RUN_MODULE}/${MAIN_CLASS}.class" || \
-	  { echo "Missing main class ${MAIN_CLASS} in ${OUT}/${RUN_MODULE}" >&2; exit 1; }
+build: ${BUILD_DIR}/.compiled
+	@test -f "${BUILD_DIR}/${MAIN_CLASS}.class" || \
+	  { echo "Missing main class ${MAIN_CLASS} in ${BUILD_DIR}" >&2; exit 1; }
 
-${RUN_TARGETS}:
-	${SCALA} ${JVMFLAGS} -cp ${OUT}/${RUN_MODULE}:$(abspath ${APSLIB}) ${MAIN_CLASS} ${ARGS}
+execute: build
+	${SCALA_RUNNER} ${JVMFLAGS} -cp ${BUILD_DIR}:$(abspath ${APSLIB}) ${MAIN_CLASS} ${ARGS}
 
-${GENERATE_TARGETS}: ${OUT}/%/generate: $$(MODULE_SCALA)
+generate: ${BUILD_SCALA}
 
-${OUT}/%/.compiled: $$(MODULE_SCALA) $$(MODULE_HANDCODE) \
-	$$(PARSER_SCALA) $$(PARSER_BASE) ${APSLIB} $$(BUILD_CONFIG)
+${BUILD_DIR}/.compiled: ${BUILD_SCALA} ${BUILD_HANDCODE} \
+	${PARSER_SCALA} ${PARSER_BASE} ${APSLIB} ${BUILD_CONFIG}
 	mkdir -p $(@D)
 	find "$(@D)" -maxdepth 1 -type f -name '*.class' -delete
 	${SCALAC} -cp $(abspath ${APSLIB}) -d $(@D) $(filter %.scala,$^)
 	@touch $@
 
-${OUT}/%.scala: $$(notdir $$*).aps $$(MODULE_APS) ${APS2SCALA} $$(BUILD_CONFIG)
+${BUILD_DIR}/%.scala: %.aps ${BUILD_APS} ${APS2SCALA} ${BUILD_CONFIG}
 	mkdir -p $(@D)
 	cd $(@D) && $(abspath ${APS2SCALA}) ${APS2SCALAFLAGS} \
-	  $(if $(filter $(notdir $*),${TREE_MODULES}),,${EVALUATOR_FLAGS}) $(notdir $*)
+	  $(if $(filter $*,${TREE_MODULES}),,${EVALUATOR_FLAGS}) $*
 
-${OUT}/%.lex: $$(LEXER) $$(notdir $$*).lex.scala $$(BUILD_CONFIG)
+${BUILD_DIR}/%.lex: ${LEXER} %.lex.scala ${BUILD_CONFIG}
 	mkdir -p $(@D)
 	cat $(filter %.lex.scala,$^) $(filter %.lex,$^) > $@
 
-${OUT}/%.y: $$(PARSER) $$(notdir $$*).y.scala $$(BUILD_CONFIG)
+${BUILD_DIR}/%.y: ${PARSER} %.y.scala ${BUILD_CONFIG}
 	mkdir -p $(@D)
 	cat $(filter %.y,$^) $(filter %.y.scala,$^) > $@
 
-${OUT}/%Scanner.scala: ${OUT}/%.lex ${SCALAFLEX}
+${BUILD_DIR}/%Scanner.scala: ${BUILD_DIR}/%.lex ${SCALAFLEX}
 	cd $(@D) && java -jar $(abspath ${SCALAFLEX}) --scala $(notdir $<)
 
-${OUT}/%Parser.scala ${OUT}/%Tokens.scala &: ${OUT}/%.y ${SCALABISON}
+${BUILD_DIR}/%Parser.scala ${BUILD_DIR}/%Tokens.scala &: ${BUILD_DIR}/%.y ${SCALABISON}
 	cd $(@D) && bison -v $(notdir $<)
 	rm $(basename $<).tab.c
-	cd $(@D) && ${SCALA} -classpath $(abspath ${SCALABISON}) \
+	cd $(@D) && ${SCALA_RUNNER} -classpath $(abspath ${SCALABISON}) \
 	  edu.uwm.cs.scalabison.RunGenerator $(notdir $<)

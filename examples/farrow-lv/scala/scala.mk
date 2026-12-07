@@ -2,6 +2,7 @@ PARSER_BASENAME = FarrowLv
 
 RUNS = farrow-lv
 
-SOURCES.FarrowLvDriver = farrow-lv.aps farrow-lv-driver.scala
-DRIVER.farrow-lv = FarrowLvDriver
-EVALUATORS.farrow-lv = DYNAMIC STATIC
+farrow-lv: APS = farrow-lv.aps
+farrow-lv: SCALA = farrow-lv-driver.scala
+farrow-lv: MAIN = FarrowLvDriver
+farrow-lv: EVALUATORS = DYNAMIC STATIC
