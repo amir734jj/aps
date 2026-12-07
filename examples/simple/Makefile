@@ -3,7 +3,7 @@ include ast.mk
 LEXER = simple.lex
 PARSER = simple.y
 
-TEST_DRIVERS = SimpleBindingDriver SimpleBinding1Driver SimpleBinding2Driver \
-	SimpleBinding3Driver SimpleSncDriver SimpleSncFiberDriver
+TEST_RUNS = simple-binding simple-binding1 simple-binding2 \
+	simple-binding3 simple-snc simple-snc-fiber
 
 include ../common.mk
