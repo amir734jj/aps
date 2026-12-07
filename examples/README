@@ -9,8 +9,8 @@ make -C examples/bigger bigger-binding.sched      # or using .sched alias
 make -C examples/farrow-lv scala EVALUATOR=STATIC # or manually specify evaluator
 make -C examples scala                            # Build all Scala drivers
 make -C examples test                             # Run configured tests
-make -C examples/bigger BiggerBindingDriver.class # Build one driver
-make -C examples/bigger BiggerBindingDriver.run ARGS=programs/bigger.program
+make -C examples/bigger bigger-binding.class      # Build one run's driver
+make -C examples/bigger bigger-binding.run ARGS=programs/bigger.program
 ```
 
 Each folder contains one AST and its build configuration.
@@ -28,7 +28,7 @@ include ast.mk
 
 LEXER / PARSER            .lex and .y input files, if the example has a parser
 SCHED_MODULES             Modules to schedule (default: all .aps except AST)
-TEST_DRIVERS              Drivers to test (default: all of the example's drivers)
+TEST_RUNS                 Runs to test (default: all runs in RUNS)
 TEST_PROGRAMS             Input globs, relative to the example folder (default: programs/*)
 
 include ../common.mk
@@ -37,15 +37,12 @@ include ../common.mk
 - `scala/scala.mk`: describes the example's Scala build:
 
 ```Makefile
-DRIVERS                   Driver names, local to this example
-DRIVER.<name>             <module>.aps <evaluators> <files.scala...> [MainObject]
+RUNS                      Run names, local to this example
+DRIVER.<run>              One driver name for this run
+EVALUATORS.<run>          Space-separated evaluators: DYNAMIC STATIC FARROW SCC
+SOURCES.<driver>          Source files, starting with the run's primary <module>.aps
+MAIN.<driver>             Scala main object (default: the driver name)
 SHARED_SOURCES            Additional APS or Scala inputs shared by the example's modules (e.g. tiny-parser.handcode.scala)
 MODULE_CONFIG             Rebuild dependencies (default: source folder's Makefile, scala/scala.mk, and ast.mk)
 PARSER_BASENAME           Prefix for generated scanner, parser, and token classes
-```
-Example:
-
-```Makefile
-DRIVER.BiggerBindingDriver = bigger-binding.aps DYNAMIC,STATIC bigger-binding-driver.scala
-DRIVER.SimpleBinding1Driver = simple-binding1.aps DYNAMIC,STATIC simple-binding-driver.scala SimpleBindingDriver
 ```
