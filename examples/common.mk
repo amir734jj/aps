@@ -9,4 +9,6 @@ all: ${BACKENDS}
 
 sched: $(addsuffix .sched,$(SCHED_MODULES))
 
-include $(foreach backend,${BACKENDS},../${backend}/example.mk)
+include $(foreach backend,${BACKENDS},../${backend}/Makefile)
+
+.DEFAULT_GOAL := $(if ${BACKENDS},test,all)

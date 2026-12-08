@@ -7,6 +7,8 @@ vpath %.aps $(AST_DIRS)
 
 default: test
 
+diff: test
+
 sched scala test:
 	+@status=0; for dir in $(AST_DIRS); do \
 	  $(MAKE) -C $$dir $@ || status=1; \
@@ -22,4 +24,4 @@ sched scala test:
 %.debug: %.aps
 	gdb --args "${APSSCHED}" "${DEBUG_FLAGS}" "-p" "${BASE}" "$*"
 
-.PHONY: default sched scala test %.sched
+.PHONY: default diff sched scala test %.sched

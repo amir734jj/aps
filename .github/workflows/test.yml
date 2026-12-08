@@ -76,9 +76,8 @@ jobs:
         cd examples
         ../bin/aps2scala -DCOTo -G -p standalone:../base test-canonicals
 
-    - name: Run compare-evaluators
-      run: |
-        make -C examples test
+    - name: Compare example evaluators
+      run: make -C examples diff
 
     - name: Clean up
       if: always()
